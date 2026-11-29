@@ -19,6 +19,8 @@ type
 function FindStartLine(const Lines: TStringArray): Integer;
 function ParseHeader(const Line: RawByteString; out H: T7PlusHeader): Boolean;
 function LineCrcValid(const Line: RawByteString): Boolean;
+function Crc2Valid(const Line: RawByteString): Boolean;
+function RebuildLine(var Line: RawByteString): Boolean;
 function DecodeCodeLine(const Line: RawByteString; ACount: Integer): TBytes;
 function DecodePart(const Lines: TStringArray; AStart: Integer;
   ABinBytes, ABlockLines, APartNo, APartCount: Integer): TBytes;
@@ -29,11 +31,16 @@ function EncodeHeader(APartNo, APartCount, ABinBytes, ABlockLines: Integer;
 function EncodeParts(const Data: TBytes; ABlockLines: Integer;
   const AName: string): TStringArray;
 
+function Is7PlusFile(const Path: string): Boolean;
+function FindPartFiles(const FirstPath: string): TStringArray;
 function ReadTextLines(const Path: string): TStringArray;
 function DecodeFiles(const Paths: TStringArray; out Data: TBytes;
   out AName: string): Boolean;
 function EncodeToFile(const Data: TBytes; ABlockLines: Integer;
   const AName, AOutDir: string): Integer;
+var
+  LastRebuiltLines: Integer;
+function RepairParts(const Paths: TStringArray; const OutDir: string): Integer;
 function ExtractParts(const LogPath, OutDir: string): Integer;
 function JoinParts(const Paths: TStringArray; const OutPath: string): Boolean;
 procedure WriteLinesToFile(const Path: string; const Lines: TStringArray);
@@ -150,6 +157,67 @@ begin
   Result := Calc = Stored;
 end;
 
+function Crc2Valid(const Line: RawByteString): Boolean;
+var
+  C, Stored: Word;
+  i: Integer;
+begin
+  Result := False;
+  if Length(Line) < 69 then Exit;
+  C := 0;
+  for i := 67 downto 1 do C := CrcCalc(C, Byte(Line[i]));
+  C := C and $7FFF;
+  Stored := Word(DecodeTable[Byte(Line[69])]) * 216 +
+            Word(DecodeTable[Byte(Line[68])]);
+  Result := C = Stored;
+end;
+
+function RebuildLine(var Line: RawByteString): Boolean;
+var
+  L, j, k, Mode: Integer;
+  Candidate, Original: RawByteString;
+begin
+  Result := False;
+  Original := Line;
+  L := Length(Line);
+  if L = 68 then Mode := 1       { a character was lost }
+  else if L = 69 then Mode := 2  { a character was replaced }
+  else if L = 70 then Mode := 3  { a character was inserted }
+  else Exit;
+  for j := 0 to 66 do
+    for k := 0 to 215 do
+    begin
+      case Mode of
+        1:
+          begin
+            if j > Length(Original) then Continue;
+            Candidate := Copy(Original, 1, j) + AnsiChar(CodeTable[k]) +
+                         Copy(Original, j + 1, Length(Original) - j);
+          end;
+        2:
+          begin
+            Candidate := Original;
+            if (j + 1) > Length(Candidate) then Continue;
+            Candidate[j + 1] := AnsiChar(CodeTable[k]);
+          end;
+        3:
+          begin
+            if (j + 2) > Length(Original) + 1 then Continue;
+            Candidate := Copy(Original, 1, j) +
+                         Copy(Original, j + 2, Length(Original) - j - 1);
+          end;
+      else
+        Continue;
+      end;
+      if Length(Candidate) <> 69 then Continue;
+      if Crc2Valid(Candidate) and LineCrcValid(Candidate) then
+      begin
+        Line := Candidate;
+        Exit(True);
+      end;
+    end;
+end;
+
 function DecodeCodeLine(const Line: RawByteString; ACount: Integer): TBytes;
 var
   After: array[0..15] of QWord;
@@ -190,7 +258,7 @@ end;
 function DecodePart(const Lines: TStringArray; AStart: Integer;
   ABinBytes, ABlockLines, APartNo, APartCount: Integer): TBytes;
 var
-  i, Rest, LineCount, Count, OldLen: Integer;
+  i, Rest, LineCount, Count, OldLen, Rebuilt: Integer;
   Line: RawByteString;
   Chunk: TBytes;
 begin
@@ -198,6 +266,7 @@ begin
   Rest := ABinBytes mod 62;
   if Rest = 0 then Rest := 62;
   LineCount := 0;
+  Rebuilt := 0;
   i := AStart + 1;
   while i <= High(Lines) do
   begin
@@ -206,7 +275,11 @@ begin
     if Length(Line) >= 67 then
     begin
       if not LineCrcValid(Line) then
-        raise Exception.CreateFmt('bad CRC in part %d line %d', [APartNo, LineCount]);
+      begin
+        if not RebuildLine(Line) then
+          raise Exception.CreateFmt('bad CRC in part %d line %d', [APartNo, LineCount]);
+        Inc(Rebuilt);
+      end;
       Count := 62;
       if (APartNo = APartCount) and (LineCount = ((ABinBytes + 61) div 62 - 1) mod ABlockLines) then
         Count := Rest;
@@ -219,6 +292,7 @@ begin
     end;
     Inc(i);
   end;
+  LastRebuiltLines := Rebuilt;
 end;
 
 procedure SetMiniCrc(var Line: RawByteString; AIndex: Integer);
@@ -361,6 +435,46 @@ begin
   end;
 end;
 
+function Is7PlusFile(const Path: string): Boolean;
+var Lines: TStringArray;
+begin
+  Result := False;
+  try
+    Lines := ReadTextLines(Path);
+    Result := FindStartLine(Lines) >= 0;
+  except
+    Result := False;
+  end;
+end;
+
+function FindPartFiles(const FirstPath: string): TStringArray;
+var
+  BaseName, Dir, Path: string;
+  i: Integer;
+begin
+  SetLength(Result, 0);
+  BaseName := ChangeFileExt(ExtractFileName(FirstPath), '');
+  Dir := IncludeTrailingPathDelimiter(ExtractFileDir(FirstPath));
+  i := 1;
+  while i <= 255 do
+  begin
+    Path := Dir + BaseName + Format('.p%.2d', [i]);
+    if FileExists(Path) then
+    begin
+      SetLength(Result, Length(Result) + 1);
+      Result[High(Result)] := Path;
+    end
+    else if i > 1 then
+      Break;
+    Inc(i);
+  end;
+  if Length(Result) = 0 then
+  begin
+    SetLength(Result, 1);
+    Result[0] := FirstPath;
+  end;
+end;
+
 function ReadTextLines(const Path: string): TStringArray;
 var
   F: TFileStream;
@@ -404,11 +518,12 @@ var
   H: T7PlusHeader;
   Start: Integer;
   Chunk: TBytes;
-  OldLen, i: Integer;
+  OldLen, i, TotalRebuilt: Integer;
 begin
   Result := False;
   SetLength(Data, 0);
   AName := '';
+  TotalRebuilt := 0;
   for i := 0 to High(Paths) do
   begin
     Lines := ReadTextLines(Paths[i]);
@@ -416,10 +531,12 @@ begin
     if (Start < 0) or (not ParseHeader(Lines[Start], H)) then Exit;
     if i = 0 then AName := H.Name;
     Chunk := DecodePart(Lines, Start, H.BinBytes, H.BlockLines, H.PartNo, H.PartCount);
+    Inc(TotalRebuilt, LastRebuiltLines);
     OldLen := Length(Data);
     SetLength(Data, OldLen + Length(Chunk));
     if Length(Chunk) > 0 then Move(Chunk[0], Data[OldLen], Length(Chunk));
   end;
+  LastRebuiltLines := TotalRebuilt;
   Result := True;
 end;
 
@@ -801,6 +918,48 @@ begin
     if not FileExists(OriginalPath) then Exit;
     Result := GenerateCorrection(ErrPath, OriginalPath, OutPath);
   finally Tokens.Free; end;
+end;
+
+function RepairParts(const Paths: TStringArray; const OutDir: string): Integer;
+var
+  Lines: TStringArray;
+  H: T7PlusHeader;
+  Start, i, j, Fixed: Integer;
+  OutPath: string;
+  L: RawByteString;
+begin
+  Result := 0;
+  for i := 0 to High(Paths) do
+  begin
+    Lines := ReadTextLines(Paths[i]);
+    Start := FindStartLine(Lines);
+    if (Start < 0) or (not ParseHeader(Lines[Start], H)) then Continue;
+    Fixed := 0;
+    for j := Start + 1 to High(Lines) do
+    begin
+      if Copy(Lines[j], 1, 9) = ' stop_7+.' then Break;
+      if Length(Lines[j]) >= 67 then
+      begin
+        if not LineCrcValid(Lines[j]) then
+        begin
+          L := Lines[j];
+          if RebuildLine(L) then
+          begin
+            Lines[j] := L;
+            Inc(Fixed);
+          end;
+        end;
+      end;
+    end;
+    if Fixed > 0 then
+    begin
+      OutPath := IncludeTrailingPathDelimiter(OutDir) +
+        LowerCase(ChangeFileExt(ExtractFileName(H.Name), '')) +
+        Format('.p%.2d.repaired', [H.PartNo]);
+      WriteLinesToFile(OutPath, Lines);
+    end;
+    Inc(Result, Fixed);
+  end;
 end;
 
 initialization

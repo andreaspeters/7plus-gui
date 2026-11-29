@@ -1,75 +1,202 @@
-object Form1: TForm1
-  Left = 452
-  Height = 560
-  Top = 33
-  Width = 760
-  Caption = '7PLUS - Encoder / Decoder'
+object tfMain: TtfMain
+  Left = 100
+  Height = 544
+  Top = 60
+  Width = 536
+  Caption = '7plus File Info - Channel 1'
+  ClientHeight = 505
+  ClientWidth = 520
   Position = poScreenCenter
   LCLVersion = '4.5.0.0'
-  object rgMode: TRadioGroup
-    Left = 16
-    Height = 70
-    Top = 16
-    Width = 200
-    Caption = 'Mode'
-    ItemIndex = 0
-    Items.Strings = (
-      'Decode parts'
-      'Encode file'
-      'Extract from log'
-      'Join parts'
-      'Correct from .err'
-    )
-    ClientHeight = 52
-    ClientWidth = 194
-    TabOrder = 0
+  object lblPath: TLabel
+    Left = 8
+    Height = 18
+    Top = 8
+    Width = 500
+    Caption = 'D:\PROGRAMS\FP2\7PLUS\ : 0 part(s)'
   end
-  object edFile: TEdit
-    Left = 16
-    Height = 24
-    Top = 100
-    Width = 560
+  object lvParts: TListView
+    Left = 8
+    Height = 280
+    Top = 32
+    Width = 500
+    Columns = <
+      item
+        Caption = 'Type'
+        Width = 55
+      end
+      item
+        Caption = 'No.'
+        Width = 40
+      end
+      item
+        Caption = 'File Name'
+        Width = 150
+      end
+      item
+        Caption = 'Size'
+        Width = 70
+      end
+      item
+        Caption = 'Date'
+        Width = 80
+      end
+      item
+        Caption = 'Time'
+        Width = 60
+      end>
+    ReadOnly = True
+    RowSelect = True
+    TabOrder = 0
+    ViewStyle = vsReport
+  end
+  object spbFolder: TSpeedButton
+    Left = 8
+    Height = 32
+    Top = 324
+    Width = 34
+    Flat = True
+    Images = ImageList1
+    ImageIndex = 0
+    OnClick = FolderClick
+  end
+  object spbSearch: TSpeedButton
+    Left = 48
+    Height = 32
+    Top = 324
+    Width = 34
+    Caption = '🔍'
+    Flat = True
+    Font.Height = -19
+    OnClick = SearchClick
+  end
+  object spb7Plus: TSpeedButton
+    Left = 88
+    Height = 32
+    Top = 324
+    Width = 34
+    Caption = '7+'
+    Flat = True
+    Font.Height = -16
+    Font.Style = [fsBold]
+    OnClick = SevenPlusClick
+  end
+  object btnClose: TButton
+    Left = 8
+    Height = 26
+    Top = 364
+    Width = 114
+    Caption = 'Close'
+    OnClick = CloseClick
     TabOrder = 1
   end
-  object btnBrowse: TButton
-    Left = 584
-    Height = 25
-    Top = 98
-    Width = 140
-    Caption = 'Datei waehlen...'
-    OnClick = BrowseClick
+  object RBPartSize: TRadioButton
+    Left = 220
+    Height = 22
+    Top = 326
+    Width = 130
+    Caption = 'Part Size'
+    Checked = True
+    OnClick = RBPartSizeClick
     TabOrder = 2
   end
-  object seLines: TSpinEdit
-    Left = 16
-    Height = 23
-    Top = 136
+  object SPPartSize: TSpinEdit
+    Left = 352
+    Height = 24
+    Top = 324
     Width = 100
-    MaxValue = 512
-    MinValue = 1
-    Value = 54
+    Increment = 10
+    MaxValue = 36000
+    MinValue = 62
+    Value = 9900
     TabOrder = 3
   end
-  object btnStart: TButton
-    Left = 584
-    Height = 25
-    Top = 134
-    Width = 140
-    Caption = 'Start'
-    OnClick = StartClick
+  object lblBytes: TLabel
+    Left = 460
+    Height = 18
+    Top = 328
+    Width = 40
+    Caption = 'Bytes'
+  end
+  object RBParts: TRadioButton
+    Left = 220
+    Height = 22
+    Top = 358
+    Width = 130
+    Caption = 'Amount of Parts'
+    OnClick = RBPartsClick
     TabOrder = 4
   end
-  object memoLog: TMemo
-    Left = 16
-    Height = 350
-    Top = 176
-    Width = 708
-    ReadOnly = True
-    ScrollBars = ssBoth
-    WordWrap = False
+  object SPParts: TSpinEdit
+    Left = 352
+    Height = 24
+    Top = 356
+    Width = 100
+    MaxValue = 100
+    MinValue = 1
+    Value = 10
+    Enabled = False
     TabOrder = 5
   end
+  object lblAmount: TLabel
+    Left = 460
+    Height = 18
+    Top = 360
+    Width = 45
+    Caption = 'Amount'
+  end
+  object ImageList1: TImageList
+    Height = 30
+    Scaled = True
+    Width = 30
+    Left = 112
+    Top = 153
+    Bitmap = {
+      4C7A010000001E0000001E000000810400000000000078DAED96695094751CC7
+      81C210D2D162F26A26F24DE44CCE66A8392082406941C7902F04394413D0220A
+      A534940A0FEE430E61710181A01CC72BB5669088B0B00441D264EF03F6643976
+      976BB9BEFD9F67776177153287DE38FE673E2FF7F3D97DE6FFFBED6363F3F83C
+      EAC7D6DEC171FE0A9FF7FE1D5F673B87A767AD6BBF7099CB9A2C2E82CEC8A7E5
+      836A29D666F3939FF3D9FD8CDD1CC7D9E92E58E6E2C314A14A856929168F61D7
+      952EACCEE4A62DF28D897DD63DF48171760F8BB59FBFE8F907ED7E4BA8540215
+      CA0954282690CFD723A6B61B3B2FAB10715989884B4A6CBFA440F80F06C22E2A
+      107A518E900B726C3B2F47F079198D471E1F4ECBD778DDB75B24A21B95C646B9
+      7C1C65B27194C8C6C0928EA1B863144CC9080A0905623DF2447AE40A8691C31F
+      42366F0899DC4164700690C6E9470ABB1FC9ED3A1CBDABC3E1BFB5D8542682D3
+      8BF7EF6E2C124E353A475164D6C8A71A42EBC620690C58348E9046D21D0DBEBE
+      ADC1577FF5E1505B1F0EDEEA855F8970DAAE77A11005C49FD8ACC5FB559D78A7
+      A20301151204944BE06FE4ED531462BC455126C66623D4EFD9542AC29B46DE28
+      A110D23D3F96106E991C2C8FAC6A782124FF1C85ADFD5C275377C3090152DB07
+      105DA3C2D633321CBD3538EBC45FD3C03D978F271CE62D30753D0BF838D4D247
+      DF8FB8FA5E729730EB24DEE8A7EF9879D7239F8FB84635B69E9521A965E07FE9
+      46FDA4C6AA748E879DC33C3B53D73D8F87A83A25B67C2F452E6FE43F3BCB15C0
+      294219857C02A584120AD90458642E4E4AC7F16E65075E49E1B890EEE4BD5A97
+      CB45C88F520456CBC8E7CC7C4AA38F38689F8C728DD3B0A4948FBAFF6360128A
+      3AC65048E6AD50328A138402F108990503D93C3DBCC9CCB81C6873B17D6AAABB
+      3A9B83C0B312845E50187DE3933E6607E534B8267D843C91815CA11EC729047A
+      E49099CEE60F238B82378C4C3277E9DC2124346941DDDD3964279BCFD1AA0C0E
+      FCBF13634FADDACC3732A32F836B70A67186904AE639856D2099CCC5318ABB03
+      64AEFBC95CF723B2A60BAF1FE7B693EE52F32E238D8DCD1522EC6BECB3F0A511
+      5FAAB98F7619A07C870949772874F8E6B68EEC0C1DD9195A9AC4362DD91D5AB2
+      3B34083CDD09461A87415A167B63650A9B9EF7849B9A197CBA7B7C0946BE6CED
+      C3013287FB5B7AF1C54D039F37F722BEB9077B9B7AE0CB1261C5312EE349EB6E
+      329BEC17110EB66AA67CAD96BEFD56BE7D4D06E7DE1BDD88237CF667373EA5F8
+      438D58C227D7D588B9DE85E8862EAC2F146049309361E7B8D0C6FA3907544B68
+      5FFCA4AF67069F1A1F3776D17CF4BB0A7B287E53219AE29A125184C806257635
+      281074458A75644EE72E756558FFEFBB6572B1E55C27ED8B31F90826DF6EDAA7
+      32F329F1E1AF0A9A9D841DF572ECF8458E08C27642789D0CE13FCB1046F03F2D
+      C66B599C328725AE8BCDBBD4DD5E9BC3A5BF17ED34F9EAAD7C75065F589DC117
+      5A2B450861DB5503C1573B2709AA996263A9002B53D95EA47BCF7BCEABE96C78
+      16F1E1CD12C0FBA4005E16F0B1A1780A4F0B7858CF9C1937B21B5E3AC2F39AB3
+      F8E5877CAF7B789C5CFD9C4D7BEAF179F4CF3F534A313C
+    }
+  end
   object OpenDialog: TOpenDialog
-    Options = [ofFileMustExist, ofPathMustExist]
+    Left = 32
+    Top = 460
+  end
+  object DirDialog: TSelectDirectoryDialog
+    Left = 72
+    Top = 460
   end
 end

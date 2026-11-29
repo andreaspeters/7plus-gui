@@ -6,126 +6,268 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
-  ComCtrls, Spin, u7plus;
+  ComCtrls, ImgList, Buttons, Spin, u7plus;
 
 type
-  TForm1 = class(TForm)
-    rgMode: TRadioGroup;
-    edFile: TEdit;
-    btnBrowse: TButton;
-    seLines: TSpinEdit;
-    btnStart: TButton;
-    memoLog: TMemo;
+  TtfMain = class(TForm)
+    lblPath: TLabel;
+    lvParts: TListView;
+    spbFolder: TSpeedButton;
+    spbSearch: TSpeedButton;
+    spb7Plus: TSpeedButton;
+    btnClose: TButton;
+    RBPartSize: TRadioButton;
+    RBParts: TRadioButton;
+    SPPartSize: TSpinEdit;
+    SPParts: TSpinEdit;
+    lblBytes: TLabel;
+    lblAmount: TLabel;
     OpenDialog: TOpenDialog;
-    procedure BrowseClick(Sender: TObject);
-    procedure StartClick(Sender: TObject);
+    DirDialog: TSelectDirectoryDialog;
+    ImageList1: TImageList;
+    procedure FolderClick(Sender: TObject);
+    procedure SearchClick(Sender: TObject);
+    procedure SevenPlusClick(Sender: TObject);
+    procedure CloseClick(Sender: TObject);
+    procedure RBPartSizeClick(Sender: TObject);
+    procedure RBPartsClick(Sender: TObject);
   private
-
+    FSelectedFile: string;
+    FSilent: Boolean;
+    FLastError: string;
+    FLastMessage: string;
+    procedure RefreshPathLabel;
+    procedure PreviewFile;
+    function BlockLinesFor(ADataSize: Integer): Integer;
+    procedure SearchClickRepair;
+    procedure FillList(const Paths: TStringArray; ABytes: Int64; ATyp: string = '7+');
   public
-
+    property SelectedFile: string read FSelectedFile write FSelectedFile;
+    property Silent: Boolean read FSilent write FSilent;
+    property LastError: string read FLastError write FLastError;
+    property LastMessage: string read FLastMessage write FLastMessage;
+    procedure LoadFile(const APath: string);
   end;
 
 var
-  Form1: TForm1;
+  tfMain: TtfMain;
 
 implementation
 
 {$R *.lfm}
 
-procedure TForm1.BrowseClick(Sender: TObject);
+procedure TtfMain.RefreshPathLabel;
+var
+  D: string;
+  Paths: TStringArray;
 begin
-  OpenDialog.FileName := edFile.Text;
-  OpenDialog.Options := OpenDialog.Options - [ofAllowMultiSelect];
-  if rgMode.ItemIndex = 0 then
-    OpenDialog.Options := OpenDialog.Options + [ofAllowMultiSelect];
-  if OpenDialog.Execute then edFile.Text := OpenDialog.FileName;
+  D := ExtractFileDir(FSelectedFile);
+  if D = '' then D := 'D:\PROGRAMS\FP2\7PLUS\';
+  Paths := FindPartFiles(FSelectedFile);
+  lblPath.Caption := D + ' : ' + IntToStr(Length(Paths)) + ' part(s)';
 end;
 
-procedure TForm1.StartClick(Sender: TObject);
+procedure TtfMain.FillList(const Paths: TStringArray; ABytes: Int64; ATyp: string);
+var
+  Item: TListItem;
+  F: TFileStream;
+  i: Integer;
+  D: TDateTime;
+begin
+  lvParts.Items.Clear;
+  for i := 0 to High(Paths) do
+  begin
+    Item := lvParts.Items.Add;
+    Item.Caption := ATyp;
+    Item.SubItems.Add(IntToStr(i + 1));
+    Item.SubItems.Add(ExtractFileName(Paths[i]));
+    F := TFileStream.Create(Paths[i], fmOpenRead or fmShareDenyNone);
+    try
+      Item.SubItems.Add(IntToStr(F.Size));
+    finally F.Free; end;
+    D := FileDateToDateTime(FileAge(Paths[i]));
+    Item.SubItems.Add(FormatDateTime('dd.mm.yyyy', D));
+    Item.SubItems.Add(FormatDateTime('hh:nn', D));
+  end;
+  FLastMessage := Format('%d parts, %d bytes', [Length(Paths), ABytes]);
+end;
+
+function TtfMain.BlockLinesFor(ADataSize: Integer): Integer;
+var
+  CodeLines: Integer;
+begin
+  CodeLines := (ADataSize + 61) div 62;
+  if CodeLines = 0 then CodeLines := 1;
+  if RBParts.Checked then
+  begin
+    Result := (CodeLines + SPParts.Value - 1) div SPParts.Value;
+    if Result < 1 then Result := 1;
+    if Result > 512 then Result := 512;
+  end
+  else
+  begin
+    Result := SPPartSize.Value div 62;
+    if Result < 1 then Result := 1;
+    if Result > 512 then Result := 512;
+  end;
+end;
+
+procedure TtfMain.RBPartSizeClick(Sender: TObject);
+begin
+  RBParts.Checked := False;
+  SPPartSize.Enabled := True;
+  SPParts.Enabled := False;
+end;
+
+procedure TtfMain.RBPartsClick(Sender: TObject);
+begin
+  RBPartSize.Checked := False;
+  SPParts.Enabled := True;
+  SPPartSize.Enabled := False;
+end;
+
+procedure TtfMain.PreviewFile;
+var
+  Paths: TStringArray;
+  Lines: TStringArray;
+  H: T7PlusHeader;
+  Start: Integer;
+  F: TFileStream;
+  Size: Int64;
+begin
+  if FSelectedFile = '' then Exit;
+  if Is7PlusFile(FSelectedFile) then
+  begin
+    Paths := FindPartFiles(FSelectedFile);
+    Lines := ReadTextLines(FSelectedFile);
+    Start := FindStartLine(Lines);
+    if (Start >= 0) and ParseHeader(Lines[Start], H) then
+      FillList(Paths, H.BinBytes)
+    else
+      FillList(Paths, 0);
+  end
+  else
+  begin
+    SetLength(Paths, 1);
+    Paths[0] := FSelectedFile;
+    F := TFileStream.Create(FSelectedFile, fmOpenRead or fmShareDenyNone);
+    try Size := F.Size; finally F.Free; end;
+    FillList(Paths, Size, 'FILE');
+  end;
+end;
+
+procedure TtfMain.LoadFile(const APath: string);
+begin
+  FSelectedFile := APath;
+  RefreshPathLabel;
+  PreviewFile;
+end;
+
+procedure TtfMain.FolderClick(Sender: TObject);
+begin
+  if OpenDialog.Execute then
+  begin
+    LoadFile(OpenDialog.FileName);
+  end;
+end;
+
+procedure TtfMain.SearchClick(Sender: TObject);
+begin
+  SearchClickRepair;
+end;
+
+procedure TtfMain.SevenPlusClick(Sender: TObject);
 var
   Paths: TStringArray;
   Data: TBytes;
-  OutName, OutDir, Path: string;
   F: TFileStream;
-  Parts, i: Integer;
-  BaseName: string;
+  AName, Dir, FirstPart: string;
+  Parts: Integer;
 begin
-  memoLog.Clear;
-  if edFile.Text = '' then
+  if FSelectedFile = '' then
   begin
-    memoLog.Lines.Add('Bitte zuerst eine Datei wählen.');
+    FLastMessage := 'Please select a file first.';
+    if not FSilent then MessageDlg(FLastMessage, mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  if Is7PlusFile(FSelectedFile) then
+  begin
+    FLastMessage := 'File is already a 7PLUS part.';
+    if not FSilent then MessageDlg(FLastMessage, mtInformation, [mbOK], 0);
     Exit;
   end;
   try
-    case rgMode.ItemIndex of
-      0:
-      begin
-        SetLength(Paths, 1);
-        Paths[0] := edFile.Text;
-        if DecodeFiles(Paths, Data, OutName) then
-        begin
-          OutDir := ExtractFileDir(Paths[0]);
-          Path := IncludeTrailingPathDelimiter(OutDir) + OutName;
-          F := TFileStream.Create(Path, fmCreate);
-          try
-            if Length(Data) > 0 then F.WriteBuffer(Data[0], Length(Data));
-          finally F.Free; end;
-          memoLog.Lines.Add(Format('Dekodiert: %s (%d Bytes)', [Path, Length(Data)]));
-        end
-        else
-          memoLog.Lines.Add('Dekodieren fehlgeschlagen.');
-      end;
-      1:
-      begin
-        Path := edFile.Text;
-        F := TFileStream.Create(Path, fmOpenRead or fmShareDenyNone);
-        try
-          SetLength(Data, F.Size);
-          if F.Size > 0 then F.ReadBuffer(Data[0], F.Size);
-        finally F.Free; end;
-        OutName := ExtractFileName(Path);
-        Parts := EncodeToFile(Data, seLines.Value, OutName, ExtractFileDir(Path));
-        memoLog.Lines.Add(Format('Kodiert: %d Teile aus %d Bytes', [Parts, Length(Data)]));
-      end;
-      2:
-      begin
-        Parts := ExtractParts(edFile.Text, ExtractFileDir(edFile.Text));
-        memoLog.Lines.Add(Format('Extrahiert: %d Teile', [Parts]));
-      end;
-      3:
-      begin
-        OutDir := ExtractFileDir(edFile.Text);
-        BaseName := ChangeFileExt(ExtractFileName(edFile.Text), '');
-        SetLength(Paths, 0);
-        i := 1;
-        while i <= 255 do
-        begin
-          Path := IncludeTrailingPathDelimiter(OutDir) + BaseName + Format('.p%.2d', [i]);
-          if FileExists(Path) then
-          begin
-            SetLength(Paths, Length(Paths) + 1);
-            Paths[High(Paths)] := Path;
-          end;
-          Inc(i);
-        end;
-        Path := IncludeTrailingPathDelimiter(OutDir) + 'joined.upl';
-        if JoinParts(Paths, Path) then
-          memoLog.Lines.Add(Format('Zusammengefuegt: %d Teile -> %s', [Length(Paths), Path]));
-      end;
-      4:
-      begin
-        OutDir := ExtractFileDir(edFile.Text);
-        Path := IncludeTrailingPathDelimiter(OutDir) +
-          ChangeFileExt(ExtractFileName(edFile.Text), '.cor');
-        if CorrectionFromErr(edFile.Text, Path) then
-          memoLog.Lines.Add('Korrekturdatei erzeugt: ' + Path)
-        else
-          memoLog.Lines.Add('Korrektur fehlgeschlagen (Originaldatei nicht gefunden?).');
-      end;
-    end;
+    Dir := ExtractFileDir(FSelectedFile);
+    F := TFileStream.Create(FSelectedFile, fmOpenRead or fmShareDenyNone);
+    try
+      SetLength(Data, F.Size);
+      if F.Size > 0 then F.ReadBuffer(Data[0], F.Size);
+    finally F.Free; end;
+    AName := ExtractFileName(FSelectedFile);
+    Parts := EncodeToFile(Data, BlockLinesFor(Length(Data)), AName, Dir);
+    FirstPart := IncludeTrailingPathDelimiter(Dir) + LowerCase(ChangeFileExt(AName, '')) + '.p01';
+    Paths := FindPartFiles(FirstPart);
+    FLastMessage := Format('Encoded: %d parts', [Parts]);
+    LoadFile(FirstPart);
+    if not FSilent then MessageDlg(FLastMessage, mtInformation, [mbOK], 0);
   except
-    on E: Exception do memoLog.Lines.Add('Fehler: ' + E.Message);
+    on E: Exception do
+    begin
+      FLastError := E.Message;
+      if not FSilent then MessageDlg('Error: ' + E.Message, mtError, [mbOK], 0);
+    end;
   end;
+end;
+
+procedure TtfMain.SearchClickRepair;
+var
+  Paths: TStringArray;
+  Fixed: Integer;
+  Dir: string;
+  RepairedData: TBytes;
+  OutName: string;
+  OutPath: string;
+  Out: TFileStream;
+begin
+  if FSelectedFile = '' then
+  begin
+    FLastMessage := 'Please select a file first.';
+    if not FSilent then MessageDlg(FLastMessage, mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  if not Is7PlusFile(FSelectedFile) then
+  begin
+    FLastMessage := 'No 7PLUS file to analyze.';
+    if not FSilent then MessageDlg(FLastMessage, mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  try
+    Dir := ExtractFileDir(FSelectedFile);
+    Paths := FindPartFiles(FSelectedFile);
+    Fixed := RepairParts(Paths, Dir);
+    if DecodeFiles(Paths, RepairedData, OutName) then
+    begin
+      OutPath := IncludeTrailingPathDelimiter(Dir) + OutName;
+      Out := TFileStream.Create(OutPath, fmCreate);
+      try
+        if Length(RepairedData) > 0 then Out.WriteBuffer(RepairedData[0], Length(RepairedData));
+      finally Out.Free; end;
+    end;
+    FLastMessage := Format('Analyzed: %d parts, %d line(s) repaired.', [Length(Paths), Fixed]);
+    LoadFile(FSelectedFile);
+    if not FSilent then MessageDlg(FLastMessage, mtInformation, [mbOK], 0);
+  except
+    on E: Exception do
+    begin
+      FLastError := E.Message;
+      if not FSilent then MessageDlg('Error: ' + E.Message, mtError, [mbOK], 0);
+    end;
+  end;
+end;
+
+procedure TtfMain.CloseClick(Sender: TObject);
+begin
+  Close;
 end;
 
 end.
