@@ -9,22 +9,25 @@ uses
   ComCtrls, ImgList, Buttons, Spin, u7plus;
 
 type
+
+  { TtfMain }
+
   TtfMain = class(TForm)
+    lblAmount: TLabel;
+    lblBytes: TLabel;
     lblPath: TLabel;
     lvParts: TListView;
+    RBParts: TRadioButton;
+    RBPartSize: TRadioButton;
     spbFolder: TSpeedButton;
     spbSearch: TSpeedButton;
     spb7Plus: TSpeedButton;
     btnClose: TButton;
-    RBPartSize: TRadioButton;
-    RBParts: TRadioButton;
-    SPPartSize: TSpinEdit;
     SPParts: TSpinEdit;
-    lblBytes: TLabel;
-    lblAmount: TLabel;
     OpenDialog: TOpenDialog;
     DirDialog: TSelectDirectoryDialog;
     ImageList1: TImageList;
+    SPPartSize: TSpinEdit;
     procedure FolderClick(Sender: TObject);
     procedure SearchClick(Sender: TObject);
     procedure SevenPlusClick(Sender: TObject);
@@ -62,9 +65,8 @@ var
   Paths: TStringArray;
 begin
   D := ExtractFileDir(FSelectedFile);
-  if D = '' then D := 'D:\PROGRAMS\FP2\7PLUS\';
   Paths := FindPartFiles(FSelectedFile);
-  lblPath.Caption := D + ' : ' + IntToStr(Length(Paths)) + ' part(s)';
+  lblPath.Caption := D + '  ' + IntToStr(Length(Paths)) + ' part(s)';
 end;
 
 procedure TtfMain.FillList(const Paths: TStringArray; ABytes: Int64; ATyp: string);

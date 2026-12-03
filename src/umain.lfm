@@ -1,52 +1,55 @@
 object tfMain: TtfMain
   Left = 100
-  Height = 544
+  Height = 414
   Top = 60
-  Width = 536
-  Caption = '7plus File Info - Channel 1'
-  ClientHeight = 505
-  ClientWidth = 520
+  Width = 529
+  BorderIcons = [biSystemMenu, biMinimize]
+  BorderStyle = bsSingle
+  Caption = '7plus File Info'
+  ClientHeight = 414
+  ClientWidth = 529
   Position = poScreenCenter
   LCLVersion = '4.5.0.0'
   object lblPath: TLabel
     Left = 8
-    Height = 18
+    Height = 21
     Top = 8
-    Width = 500
-    Caption = 'D:\PROGRAMS\FP2\7PLUS\ : 0 part(s)'
+    Width = 58
+    Caption = '0 part(s)'
   end
   object lvParts: TListView
     Left = 8
     Height = 280
-    Top = 32
-    Width = 500
-    Columns = <
+    Top = 37
+    Width = 511
+    Columns = <    
       item
         Caption = 'Type'
         Width = 55
-      end
+      end    
       item
         Caption = 'No.'
         Width = 40
-      end
+      end    
       item
         Caption = 'File Name'
         Width = 150
-      end
+      end    
       item
         Caption = 'Size'
         Width = 70
-      end
+      end    
       item
         Caption = 'Date'
         Width = 80
-      end
+      end    
       item
         Caption = 'Time'
         Width = 60
       end>
     ReadOnly = True
     RowSelect = True
+    ScrollBars = ssAutoVertical
     TabOrder = 0
     ViewStyle = vsReport
   end
@@ -68,6 +71,7 @@ object tfMain: TtfMain
     Caption = '🔍'
     Flat = True
     Font.Height = -19
+    ParentFont = False
     OnClick = SearchClick
   end
   object spb7Plus: TSpeedButton
@@ -79,6 +83,7 @@ object tfMain: TtfMain
     Flat = True
     Font.Height = -16
     Font.Style = [fsBold]
+    ParentFont = False
     OnClick = SevenPlusClick
   end
   object btnClose: TButton
@@ -87,62 +92,63 @@ object tfMain: TtfMain
     Top = 364
     Width = 114
     Caption = 'Close'
-    OnClick = CloseClick
     TabOrder = 1
+    OnClick = CloseClick
+  end
+  object SPParts: TSpinEdit
+    Left = 335
+    Height = 34
+    Top = 372
+    Width = 112
+    Enabled = False
+    MaxValue = 100
+    MinValue = 1
+    TabOrder = 2
+    Value = 10
   end
   object RBPartSize: TRadioButton
-    Left = 220
-    Height = 22
-    Top = 326
-    Width = 130
+    Left = 189
+    Height = 25
+    Top = 334
+    Width = 85
     Caption = 'Part Size'
     Checked = True
+    TabOrder = 3
+    TabStop = True
     OnClick = RBPartSizeClick
-    TabOrder = 2
+  end
+  object RBParts: TRadioButton
+    Left = 189
+    Height = 25
+    Top = 374
+    Width = 139
+    Caption = 'Amount of Parts'
+    TabOrder = 4
+    OnClick = RBPartsClick
   end
   object SPPartSize: TSpinEdit
-    Left = 352
-    Height = 24
-    Top = 324
-    Width = 100
+    Left = 335
+    Height = 34
+    Top = 332
+    Width = 112
     Increment = 10
     MaxValue = 36000
     MinValue = 62
+    TabOrder = 5
     Value = 9900
-    TabOrder = 3
   end
   object lblBytes: TLabel
-    Left = 460
-    Height = 18
-    Top = 328
-    Width = 40
+    Left = 461
+    Height = 21
+    Top = 338
+    Width = 39
     Caption = 'Bytes'
   end
-  object RBParts: TRadioButton
-    Left = 220
-    Height = 22
-    Top = 358
-    Width = 130
-    Caption = 'Amount of Parts'
-    OnClick = RBPartsClick
-    TabOrder = 4
-  end
-  object SPParts: TSpinEdit
-    Left = 352
-    Height = 24
-    Top = 356
-    Width = 100
-    MaxValue = 100
-    MinValue = 1
-    Value = 10
-    Enabled = False
-    TabOrder = 5
-  end
   object lblAmount: TLabel
-    Left = 460
-    Height = 18
-    Top = 360
-    Width = 45
+    Left = 461
+    Height = 21
+    Top = 378
+    Width = 58
     Caption = 'Amount'
   end
   object ImageList1: TImageList
@@ -192,11 +198,11 @@ object tfMain: TtfMain
     }
   end
   object OpenDialog: TOpenDialog
-    Left = 32
-    Top = 460
+    Left = 131
+    Top = 301
   end
   object DirDialog: TSelectDirectoryDialog
-    Left = 72
-    Top = 460
+    Left = 171
+    Top = 301
   end
 end
