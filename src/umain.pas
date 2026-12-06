@@ -116,7 +116,7 @@ begin
       D := FileDateToDateTime(FileAge(E.Path));
       Item.SubItems.Add(FormatDateTime('dd.mm.yyyy', D));
       Item.SubItems.Add(FormatDateTime('hh:nn', D));
-      Item.SubItems.Add('');
+      Item.SubItems.Add('ok');
     end;
   end;
   FLastMessage := Format('%d parts, %d bytes, %d missing',
