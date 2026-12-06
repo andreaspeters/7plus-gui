@@ -1,13 +1,13 @@
 object tfMain: TtfMain
   Left = 100
-  Height = 414
+  Height = 419
   Top = 60
-  Width = 529
+  Width = 566
   BorderIcons = [biSystemMenu, biMinimize]
   BorderStyle = bsSingle
   Caption = '7plus File Info'
-  ClientHeight = 414
-  ClientWidth = 529
+  ClientHeight = 419
+  ClientWidth = 566
   Position = poScreenCenter
   LCLVersion = '4.5.0.0'
   object lblPath: TLabel
@@ -18,10 +18,16 @@ object tfMain: TtfMain
     Caption = '0 part(s)'
   end
   object lvParts: TListView
-    Left = 8
+    AnchorSideLeft.Control = Owner
+    AnchorSideRight.Control = Owner
+    AnchorSideRight.Side = asrBottom
+    Left = 2
     Height = 280
     Top = 37
-    Width = 511
+    Width = 562
+    Anchors = [akTop, akLeft, akRight]
+    BorderSpacing.Left = 2
+    BorderSpacing.Right = 2
     Columns = <    
       item
         Caption = 'Type'
@@ -46,44 +52,58 @@ object tfMain: TtfMain
       item
         Caption = 'Time'
         Width = 60
+      end    
+      item
+        Caption = 'Status'
+        Width = 110
       end>
     ReadOnly = True
     RowSelect = True
     ScrollBars = ssAutoVertical
     TabOrder = 0
     ViewStyle = vsReport
+    OnCustomDrawSubItem = lvPartsCustomDrawSubItem
   end
   object spbFolder: TSpeedButton
     Left = 8
     Height = 32
+    Hint = 'Open File'
     Top = 324
     Width = 34
     Flat = True
     Images = ImageList1
     ImageIndex = 0
+    ShowHint = True
+    ParentShowHint = False
     OnClick = FolderClick
   end
   object spbSearch: TSpeedButton
     Left = 48
     Height = 32
+    Hint = 'Analyze 7Plus files'
     Top = 324
     Width = 34
     Caption = '🔍'
     Flat = True
     Font.Height = -19
+    ShowHint = True
     ParentFont = False
+    ParentShowHint = False
     OnClick = SearchClick
   end
   object spb7Plus: TSpeedButton
     Left = 88
     Height = 32
+    Hint = 'Encode/Decode 7Plus File'
     Top = 324
     Width = 34
     Caption = '7+'
     Flat = True
     Font.Height = -16
     Font.Style = [fsBold]
+    ShowHint = True
     ParentFont = False
+    ParentShowHint = False
     OnClick = SevenPlusClick
   end
   object btnClose: TButton
@@ -96,7 +116,7 @@ object tfMain: TtfMain
     OnClick = CloseClick
   end
   object SPParts: TSpinEdit
-    Left = 335
+    Left = 373
     Height = 34
     Top = 372
     Width = 112
@@ -107,7 +127,7 @@ object tfMain: TtfMain
     Value = 10
   end
   object RBPartSize: TRadioButton
-    Left = 189
+    Left = 227
     Height = 25
     Top = 334
     Width = 85
@@ -118,7 +138,7 @@ object tfMain: TtfMain
     OnClick = RBPartSizeClick
   end
   object RBParts: TRadioButton
-    Left = 189
+    Left = 227
     Height = 25
     Top = 374
     Width = 139
@@ -127,7 +147,7 @@ object tfMain: TtfMain
     OnClick = RBPartsClick
   end
   object SPPartSize: TSpinEdit
-    Left = 335
+    Left = 373
     Height = 34
     Top = 332
     Width = 112
@@ -138,14 +158,14 @@ object tfMain: TtfMain
     Value = 9900
   end
   object lblBytes: TLabel
-    Left = 461
+    Left = 499
     Height = 21
     Top = 338
     Width = 39
     Caption = 'Bytes'
   end
   object lblAmount: TLabel
-    Left = 461
+    Left = 499
     Height = 21
     Top = 378
     Width = 58
@@ -198,11 +218,11 @@ object tfMain: TtfMain
     }
   end
   object OpenDialog: TOpenDialog
-    Left = 131
-    Top = 301
+    Left = 165
+    Top = 377
   end
   object DirDialog: TSelectDirectoryDialog
-    Left = 171
-    Top = 301
+    Left = 165
+    Top = 320
   end
 end

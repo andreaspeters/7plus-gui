@@ -43,13 +43,18 @@ type
     procedure PreviewFile;
     function BlockLinesFor(ADataSize: Integer): Integer;
     procedure SearchClickRepair;
-    procedure FillList(const Paths: TStringArray; ABytes: Int64; ATyp: string = '7+');
+    procedure EncodeSelectedFile;
+    procedure DecodeSelectedFile;
+    procedure FillList(const Entries: TPartEntries; ABytes: Int64; ATyp: string = '7+');
   public
     property SelectedFile: string read FSelectedFile write FSelectedFile;
     property Silent: Boolean read FSilent write FSilent;
     property LastError: string read FLastError write FLastError;
     property LastMessage: string read FLastMessage write FLastMessage;
     procedure LoadFile(const APath: string);
+  published
+    procedure lvPartsCustomDrawSubItem(Sender: TCustomListView; Item: TListItem;
+      SubItem: Integer; State: TCustomDrawState; var DefaultDraw: Boolean);
   end;
 
 var
@@ -62,36 +67,80 @@ implementation
 procedure TtfMain.RefreshPathLabel;
 var
   D: string;
-  Paths: TStringArray;
+  Entries: TPartEntries;
+  MissingCount, i: Integer;
 begin
   D := ExtractFileDir(FSelectedFile);
-  Paths := FindPartFiles(FSelectedFile);
-  lblPath.Caption := D + '  ' + IntToStr(Length(Paths)) + ' part(s)';
+  Entries := FindPartEntries(FSelectedFile);
+  MissingCount := 0;
+  for i := 0 to High(Entries) do
+    if Entries[i].Missing then Inc(MissingCount);
+  if MissingCount > 0 then
+    lblPath.Caption := D + '  ' + IntToStr(Length(Entries)) + ' part(s), ' +
+      IntToStr(MissingCount) + ' missing'
+  else
+    lblPath.Caption := D + '  ' + IntToStr(Length(Entries)) + ' part(s)';
 end;
 
-procedure TtfMain.FillList(const Paths: TStringArray; ABytes: Int64; ATyp: string);
+procedure TtfMain.FillList(const Entries: TPartEntries; ABytes: Int64; ATyp: string);
 var
   Item: TListItem;
   F: TFileStream;
-  i: Integer;
+  i, MissingCount: Integer;
   D: TDateTime;
+  E: TPartEntry;
 begin
   lvParts.Items.Clear;
-  for i := 0 to High(Paths) do
+  MissingCount := 0;
+  for i := 0 to High(Entries) do
   begin
+    E := Entries[i];
     Item := lvParts.Items.Add;
     Item.Caption := ATyp;
-    Item.SubItems.Add(IntToStr(i + 1));
-    Item.SubItems.Add(ExtractFileName(Paths[i]));
-    F := TFileStream.Create(Paths[i], fmOpenRead or fmShareDenyNone);
-    try
-      Item.SubItems.Add(IntToStr(F.Size));
-    finally F.Free; end;
-    D := FileDateToDateTime(FileAge(Paths[i]));
-    Item.SubItems.Add(FormatDateTime('dd.mm.yyyy', D));
-    Item.SubItems.Add(FormatDateTime('hh:nn', D));
+    Item.SubItems.Add(IntToStr(E.PartNo));
+    Item.SubItems.Add(E.Name);
+    if E.Missing then
+    begin
+      Inc(MissingCount);
+      Item.SubItems.Add('');
+      Item.SubItems.Add('');
+      Item.SubItems.Add('');
+      Item.SubItems.Add('missing');
+    end
+    else
+    begin
+      F := TFileStream.Create(E.Path, fmOpenRead or fmShareDenyNone);
+      try
+        Item.SubItems.Add(IntToStr(F.Size));
+      finally F.Free; end;
+      D := FileDateToDateTime(FileAge(E.Path));
+      Item.SubItems.Add(FormatDateTime('dd.mm.yyyy', D));
+      Item.SubItems.Add(FormatDateTime('hh:nn', D));
+      Item.SubItems.Add('');
+    end;
   end;
-  FLastMessage := Format('%d parts, %d bytes', [Length(Paths), ABytes]);
+  FLastMessage := Format('%d parts, %d bytes, %d missing',
+    [Length(Entries), ABytes, MissingCount]);
+end;
+
+procedure TtfMain.lvPartsCustomDrawSubItem(Sender: TCustomListView;
+  Item: TListItem; SubItem: Integer; State: TCustomDrawState;
+  var DefaultDraw: Boolean);
+var
+  R: TRect;
+  S: string;
+begin
+  if (Item.SubItems.Count < 6) or (Item.SubItems[5] <> 'missing') then Exit;
+  if SubItem = 0 then
+    S := Item.Caption
+  else if (SubItem >= 1) and (SubItem <= Item.SubItems.Count) then
+    S := Item.SubItems[SubItem - 1]
+  else
+    Exit;
+  R := Item.DisplayRectSubItem(SubItem, drLabel);
+  DefaultDraw := False;
+  Sender.Canvas.Font.Color := clRed;
+  Sender.Canvas.TextRect(R, R.Left + 2, R.Top + 1, S);
 end;
 
 function TtfMain.BlockLinesFor(ADataSize: Integer): Integer;
@@ -130,31 +179,36 @@ end;
 
 procedure TtfMain.PreviewFile;
 var
-  Paths: TStringArray;
+  Entries: TPartEntries;
   Lines: TStringArray;
   H: T7PlusHeader;
   Start: Integer;
   F: TFileStream;
   Size: Int64;
+  E: TPartEntry;
 begin
   if FSelectedFile = '' then Exit;
   if Is7PlusFile(FSelectedFile) then
   begin
-    Paths := FindPartFiles(FSelectedFile);
+    Entries := FindPartEntries(FSelectedFile);
     Lines := ReadTextLines(FSelectedFile);
     Start := FindStartLine(Lines);
     if (Start >= 0) and ParseHeader(Lines[Start], H) then
-      FillList(Paths, H.BinBytes)
+      FillList(Entries, H.BinBytes)
     else
-      FillList(Paths, 0);
+      FillList(Entries, 0);
   end
   else
   begin
-    SetLength(Paths, 1);
-    Paths[0] := FSelectedFile;
+    SetLength(Entries, 1);
+    E.Path := FSelectedFile;
+    E.Name := ExtractFileName(FSelectedFile);
+    E.PartNo := 1;
+    E.Missing := False;
+    Entries[0] := E;
     F := TFileStream.Create(FSelectedFile, fmOpenRead or fmShareDenyNone);
     try Size := F.Size; finally F.Free; end;
-    FillList(Paths, Size, 'FILE');
+    FillList(Entries, Size, 'FILE');
   end;
 end;
 
@@ -178,7 +232,38 @@ begin
   SearchClickRepair;
 end;
 
-procedure TtfMain.SevenPlusClick(Sender: TObject);
+procedure TtfMain.DecodeSelectedFile;
+var
+  Paths: TStringArray;
+  Data: TBytes;
+  F: TFileStream;
+  Dir, OutName, OutPath: string;
+begin
+  try
+    Dir := ExtractFileDir(FSelectedFile);
+    Paths := FindPartFiles(FSelectedFile);
+    if not DecodeFiles(Paths, Data, OutName) then
+      raise Exception.Create('Decode failed for ' + FSelectedFile);
+    OutPath := IncludeTrailingPathDelimiter(Dir) + OutName;
+    F := TFileStream.Create(OutPath, fmCreate);
+    try
+      if Length(Data) > 0 then F.WriteBuffer(Data[0], Length(Data));
+    finally F.Free; end;
+    LoadFile(OutPath);
+    FLastMessage := Format('Decoded: %s (%d bytes) from %d part(s)', [OutName, Length(Data), Length(Paths)]);
+    if LastRebuiltLines > 0 then
+      FLastMessage := FLastMessage + Format(' %d line(s) repaired', [LastRebuiltLines]);
+    if not FSilent then MessageDlg(FLastMessage, mtInformation, [mbOK], 0);
+  except
+    on E: Exception do
+    begin
+      FLastError := E.Message;
+      if not FSilent then MessageDlg('Error: ' + E.Message, mtError, [mbOK], 0);
+    end;
+  end;
+end;
+
+procedure TtfMain.EncodeSelectedFile;
 var
   Paths: TStringArray;
   Data: TBytes;
@@ -186,18 +271,6 @@ var
   AName, Dir, FirstPart: string;
   Parts: Integer;
 begin
-  if FSelectedFile = '' then
-  begin
-    FLastMessage := 'Please select a file first.';
-    if not FSilent then MessageDlg(FLastMessage, mtInformation, [mbOK], 0);
-    Exit;
-  end;
-  if Is7PlusFile(FSelectedFile) then
-  begin
-    FLastMessage := 'File is already a 7PLUS part.';
-    if not FSilent then MessageDlg(FLastMessage, mtInformation, [mbOK], 0);
-    Exit;
-  end;
   try
     Dir := ExtractFileDir(FSelectedFile);
     F := TFileStream.Create(FSelectedFile, fmOpenRead or fmShareDenyNone);
@@ -209,8 +282,8 @@ begin
     Parts := EncodeToFile(Data, BlockLinesFor(Length(Data)), AName, Dir);
     FirstPart := IncludeTrailingPathDelimiter(Dir) + LowerCase(ChangeFileExt(AName, '')) + '.p01';
     Paths := FindPartFiles(FirstPart);
-    FLastMessage := Format('Encoded: %d parts', [Parts]);
     LoadFile(FirstPart);
+    FLastMessage := Format('Encoded: %d parts', [Parts]);
     if not FSilent then MessageDlg(FLastMessage, mtInformation, [mbOK], 0);
   except
     on E: Exception do
@@ -221,6 +294,19 @@ begin
   end;
 end;
 
+procedure TtfMain.SevenPlusClick(Sender: TObject);
+begin
+  if FSelectedFile = '' then
+  begin
+    FLastMessage := 'Please select a file first.';
+    if not FSilent then MessageDlg(FLastMessage, mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  if Is7PlusFile(FSelectedFile) then
+    DecodeSelectedFile
+  else
+    EncodeSelectedFile;
+end;
 procedure TtfMain.SearchClickRepair;
 var
   Paths: TStringArray;

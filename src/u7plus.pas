@@ -16,6 +16,14 @@ type
     Name: string;
   end;
 
+  TPartEntry = record
+    Path: string;
+    Name: string;
+    PartNo: Integer;
+    Missing: Boolean;
+  end;
+  TPartEntries = array of TPartEntry;
+
 function FindStartLine(const Lines: TStringArray): Integer;
 function ParseHeader(const Line: RawByteString; out H: T7PlusHeader): Boolean;
 function LineCrcValid(const Line: RawByteString): Boolean;
@@ -33,6 +41,7 @@ function EncodeParts(const Data: TBytes; ABlockLines: Integer;
 
 function Is7PlusFile(const Path: string): Boolean;
 function FindPartFiles(const FirstPath: string): TStringArray;
+function FindPartEntries(const FirstPath: string): TPartEntries;
 function ReadTextLines(const Path: string): TStringArray;
 function DecodeFiles(const Paths: TStringArray; out Data: TBytes;
   out AName: string): Boolean;
@@ -472,6 +481,126 @@ begin
   begin
     SetLength(Result, 1);
     Result[0] := FirstPath;
+  end;
+end;
+
+function FindPartEntries(const FirstPath: string): TPartEntries;
+  procedure AddEntry(const APath, AName: string; APartNo: Integer;
+    AMissing: Boolean);
+  begin
+    SetLength(Result, Length(Result) + 1);
+    Result[High(Result)].Path := APath;
+    Result[High(Result)].Name := AName;
+    Result[High(Result)].PartNo := APartNo;
+    Result[High(Result)].Missing := AMissing;
+  end;
+
+  function ResolvePart(const Dir, Name: string; out APath: string): Boolean;
+  var
+    SR: TSearchRec;
+  begin
+    APath := Dir + Name;
+    Result := FileExists(APath);
+    if Result then Exit;
+    Result := False;
+    if FindFirst(Dir + '*', faAnyFile and not faDirectory, SR) = 0 then
+    try
+      repeat
+        if CompareText(SR.Name, Name) = 0 then
+        begin
+          APath := Dir + SR.Name;
+          Result := True;
+          Break;
+        end;
+      until FindNext(SR) <> 0;
+    finally
+      FindClose(SR);
+    end;
+  end;
+
+  function CountFromHeader(out AName: string): Integer;
+  var
+    Lines: TStringArray;
+    H: T7PlusHeader;
+    Tokens: array of RawByteString;
+    Start, Pos, j: Integer;
+    T: RawByteString;
+  begin
+    Result := 0;
+    AName := '';
+    try
+      Lines := ReadTextLines(FirstPath);
+      Start := FindStartLine(Lines);
+      if Start < 0 then Exit;
+      if ParseHeader(Lines[Start], H) then
+      begin
+        Result := H.PartCount;
+        AName := H.Name;
+        Exit;
+      end;
+      { Lenient fallback: the header is still usable even when a
+        secondary field is malformed — read "<no> of <count>". }
+      SetLength(Tokens, 0);
+      Pos := 1;
+      while Pos <= Length(Lines[Start]) do
+      begin
+        T := NextToken(Lines[Start], Pos);
+        if T = '' then Break;
+        SetLength(Tokens, Length(Tokens) + 1);
+        Tokens[High(Tokens)] := T;
+      end;
+      for j := 1 to High(Tokens) - 1 do
+        if Tokens[j] = 'of' then
+        begin
+          Result := StrToIntDef(string(Tokens[j + 1]), 0);
+          if (Result > 0) and (j + 2 <= High(Tokens)) then
+            AName := string(Tokens[j + 2]);
+          Exit;
+        end;
+    except
+      Result := 0;
+      AName := '';
+    end;
+  end;
+
+var
+  BaseName, HeaderBase, Dir, Path, Name: string;
+  ExpectedCount, Highest, i: Integer;
+  OldPaths: TStringArray;
+begin
+  SetLength(Result, 0);
+  BaseName := ChangeFileExt(ExtractFileName(FirstPath), '');
+  Dir := IncludeTrailingPathDelimiter(ExtractFileDir(FirstPath));
+  ExpectedCount := CountFromHeader(HeaderBase);
+  if (HeaderBase <> '') then
+  begin
+    HeaderBase := ChangeFileExt(ExtractFileName(HeaderBase), '');
+    if FileExists(Dir + HeaderBase + Format('.p%.2d', [1])) and
+       (not FileExists(Dir + BaseName + Format('.p%.2d', [1]))) then
+      BaseName := HeaderBase;
+  end;
+  { Existing parts can outnumber the count in a stale or wrong header. }
+  Highest := 0;
+  for i := 1 to 255 do
+  begin
+    Path := Dir + BaseName + Format('.p%.2d', [i]);
+    if ResolvePart(Dir, BaseName + Format('.p%.2d', [i]), Path) then Highest := i;
+  end;
+  if Highest > ExpectedCount then ExpectedCount := Highest;
+  if ExpectedCount < 1 then
+  begin
+    OldPaths := FindPartFiles(FirstPath);
+    for i := 0 to High(OldPaths) do
+      AddEntry(OldPaths[i], ExtractFileName(OldPaths[i]), i + 1, False);
+    Exit;
+  end;
+  for i := 1 to ExpectedCount do
+  begin
+    Name := BaseName + Format('.p%.2d', [i]);
+    if ResolvePart(Dir, Name, Path) then
+      AddEntry(Path, ExtractFileName(Path), i, False)
+    else
+      AddEntry('', Name, i, True);
   end;
 end;
 
