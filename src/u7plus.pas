@@ -925,7 +925,7 @@ begin
 
     AssignFile(OutFile, OutPath);
     Rewrite(OutFile);
-    WriteLn(OutFile, ' go_text. METEOR.COR');
+    WriteLn(OutFile, ' go_text. ' + UpperCase(ChangeFileExt(ExtractFileName(OutPath), '')) + '.COR');
     WriteLn(OutFile, Format('7PLUS correction: %s %d 036 [0]',
       [UpperCase(CorrName), Length(Data)]));
 
